@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wine, Cheese and Shakespeare</title>
+<meta name="claude:search" content="A shared planner for a group table read of a Shakespeare play over wine and cheese. Friends join, vote on one of the 37 plays, pick parts that the page casts automatically with long leads split by scene, vote on wines and cheeses to get a pairing board, and find a date everyone can make. On the night, each person's phone shows the script with their lines in bold and a cue that warns them their turn is coming. Looks like a theatre playbill in wine red and cheese gold.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="firebase-config.js"></script>
+<style>
+/* VOICE: warm, literate, a little playful; an evening among friends
+   IDEA: a theatre playbill that becomes the evening's prompt book
+   PICTURE: the programme card (play, date, cast, board) filling in as the group decides
+   COLOUR and TYPE: wine red dominant, white page, cheese gold accent; IM Fell English titles, Figtree text
+   LAYOUT: playbill band, tab strip, one calm column per step; the script reader is full width with a cue bar */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#170b10);--ink:light-dark(#24161b,#f4e9ec);--mut:light-dark(#76626a,#b49ea6);--wine:light-dark(#6d1f33,#8d2a44);--wine2:light-dark(#f6e8ec,#2a1219);--gold:#e8b93b;--line:light-dark(#ecdfe3,#3a2128);--card:light-dark(#fff,#21111a);--mine:light-dark(#fff4d4,#3b2c0c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"IM Fell English",Georgia,serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0}
+button,input,select{font:inherit;font-size:16px}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
+button.pri{background:var(--wine);border-color:var(--wine);color:#fff;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);color:var(--ink)}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1000px;margin:0 auto}
+.mut{color:var(--mut)}.sm{font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.bar{height:8px;border-radius:4px;background:var(--wine2);overflow:hidden}.bar i{display:block;height:100%;background:var(--wine)}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--wine2);font-size:14px;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.bill{background:var(--wine);color:#fff}
+.bill h1{font-size:clamp(32px,5vw,52px)}
+.bill .sub{opacity:.85;margin:.4em 0 1.2em;font-size:17px}
+.prog{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.25);border-radius:14px;overflow:hidden}
+.prog>div{background:var(--wine);padding:14px 16px}
+.prog b{display:block;font:400 13px Figtree;opacity:.8;margin-bottom:4px}
+.prog span{font-family:"IM Fell English",serif;font-size:21px;line-height:1.15}
+.prog .no{opacity:.55;font-style:italic}
+@media(max-width:700px){.prog{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto;padding:0 max(5vw,16px)}
+.tabs a{flex:none;padding:14px 12px;color:var(--mut);text-decoration:none;font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs a.on{color:var(--ink);border-color:var(--gold)}
+#note{display:none;margin:0 auto 16px;max-width:1000px}
+</style>
+<header class="bill band"><div class="wrap">
+  <h1>Wine, Cheese and Shakespeare</h1>
+  <p class="sub">Pick a play, share the parts, pour something good, and read it aloud together.</p>
+  <div class="prog" id="prog">
+    <div><b>The play</b><span class="no">Being voted on</span></div>
+    <div><b>The night</b><span class="no">Not set yet</span></div>
+    <div><b>The company</b><span class="no">Gathering</span></div>
+    <div><b>The board</b><span class="no">To be decided</span></div>
+  </div>
+</div></header>
+<nav class="tabs" id="tabs">
+  <a href="#home" data-v="home">Company</a><a href="#play" data-v="play">The play</a><a href="#parts" data-v="parts">Parts</a><a href="#board" data-v="board">Wine and cheese</a><a href="#when" data-v="when">When</a><a href="#read" data-v="read">Read</a>
+</nav>
+
+<style>
+.view{display:none}.view.on{display:block}
+.mem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.mem:last-child{border:0}
+.ticks{display:flex;gap:6px;flex-wrap:wrap}
+.tick{font-size:13px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+.tick.ok{background:var(--wine2);color:var(--ink);border-color:transparent}
+h2{font-size:32px;margin-bottom:6px}
+.lede{margin:0 0 18px;max-width:65ch}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:720px){.grid2{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main>
+<div class="band" id="noteband" style="padding-bottom:0;display:none"><div class="card" id="note"></div></div>
+
+<section class="view band" id="v-home"><div class="wrap">
+  <h2>The company</h2>
+  <p class="lede">Everyone who joins here gets a part. Add your name, then work through the tabs: vote on a play, say which parts you fancy, rate the wines and cheeses, and mark when you're free.</p>
+  <div class="grid2">
+    <div class="card" id="joinbox"></div>
+    <div class="card"><h3 style="font-size:24px;margin-bottom:6px">Who's in</h3><div id="members"><p class="mut">Loading the guest list…</p></div></div>
+  </div>
+</div></section>
+
+<style>
+.genre{margin-top:22px}.genre h3{font-size:24px;margin-bottom:8px}
+.plays{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;text-align:left;padding:10px 12px;height:auto;min-height:56px}
+.pl.on{border-color:var(--wine);background:var(--wine2)}
+.pl .n{font-weight:600}.pl .who{font-size:13px;color:var(--mut)}
+.pl .c{font-family:"IM Fell English",serif;font-size:22px;color:var(--wine)}
+.chosen{border:2px solid var(--gold)}
+#leader .row{justify-content:space-between}
+</style>
+<section class="view band" id="v-play"><div class="wrap">
+  <h2>Choose the play</h2>
+  <p class="lede">First pick a genre, then up to three plays. The winner is the most popular play within the most popular genre. Henry IV and Henry VI count as one choice each, with a vote on which part if one of them wins. Titles and text follow the MIT complete works.</p>
+  <div class="card" id="genres" style="margin-bottom:16px"></div>
+  <div class="card" id="leader"></div>
+  <div id="playlist"></div>
+</div></section>
+
+<style>
+.chars{display:grid;gap:6px}
+.ch{display:grid;grid-template-columns:44px minmax(0,1fr) 90px;gap:10px;align-items:center}
+.star{width:44px;padding:0;font-size:20px}.star.on{background:var(--gold);border-color:var(--gold);color:#3a2a00}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0}.seg button.on{background:var(--wine);color:#fff}
+.castm{padding:12px 0;border-bottom:1px solid var(--line)}
+.castm h4{margin:0 0 6px;font-size:17px;display:flex;justify-content:space-between;gap:8px}
+.unit{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:3px 0}
+.unit select{min-height:36px;font-size:14px;padding:0 8px}
+</style>
+<section class="view band" id="v-parts"><div class="wrap" id="partsbox"></div></section>
+
+<style>
+.items{display:flex;flex-wrap:wrap;gap:8px}
+.it{height:auto;min-height:44px;padding:6px 12px;display:inline-flex;gap:8px;align-items:center}
+.it.like{background:var(--wine);border-color:var(--wine);color:#fff}
+.it.no{text-decoration:line-through;opacity:.6}
+.it small{font-size:13px;opacity:.8}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.pair:last-child{border:0}.pair b{font-family:"IM Fell English",serif;font-size:21px;font-weight:400}
+</style>
+<section class="view band" id="v-board"><div class="wrap">
+  <h2>Wine and cheese</h2>
+  <p class="lede">Tap once for "yes please", twice for "not for me", a third time to clear. The board below picks the wines the group likes most and matches each with a well-loved cheese pairing.</p>
+  <div class="grid2">
+    <div class="card"><h3 style="font-size:24px;margin-bottom:10px">Wines</h3><div class="items" id="wines"></div></div>
+    <div class="card"><h3 style="font-size:24px;margin-bottom:10px">Cheeses</h3><div class="items" id="cheeses"></div></div>
+  </div>
+  <div class="card" style="margin-top:16px"><h3 style="font-size:24px;margin-bottom:4px">The board</h3><div id="boardout"></div></div>
+</div></section>
+
+<style>
+.months{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:18px;margin:12px 0}.mon{max-width:560px}
+.mon h4{margin:0 0 6px;font-size:16px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;touch-action:none;user-select:none;-webkit-user-select:none}
+.cal .dw{font-size:12px;color:var(--mut);text-align:center}
+.cd{min-height:52px;border:1px solid var(--line);border-radius:8px;padding:3px 4px;display:flex;flex-direction:column;justify-content:space-between;background:var(--card);cursor:pointer;font-size:14px;position:relative}
+.cd.off{visibility:hidden}
+.cd.sel{outline:3px solid var(--gold);outline-offset:-2px}.cd.has{background:color-mix(in srgb,var(--wine) 7%,var(--card))}
+.pill .x{min-height:0;height:22px;width:22px;padding:0;margin-left:4px;border:0;background:none;color:inherit;font-size:12px}
+.chrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.cd .strip{display:flex;gap:1px;height:8px}.cd .strip i{flex:1;background:var(--wine2);border-radius:1px}
+.cd .strip i.f{background:var(--wine)}.cd .strip i.m{background:var(--gold)}
+.cd .n2{font-size:12px;font-weight:700}
+.cd.cur{box-shadow:0 0 0 2px var(--ink) inset}
+.act{position:sticky;bottom:0;z-index:4;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.act select{min-height:40px}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut)}.key i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.tl{display:grid;gap:4px;margin-top:10px}
+.tlr{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;align-items:center;font-size:14px}
+.tlb{display:flex;gap:2px;height:18px}.tlb i{flex:1;background:var(--wine2);border-radius:2px}.tlb i.f{background:var(--wine)}.tlb i.m{background:var(--gold)}
+.tlh{display:flex;font-size:11px;color:var(--mut)}.tlh span{flex:1}
+.best{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
+.best:last-child{border:0}.best .d{font-weight:700}.best.set{background:var(--wine2);border-radius:10px;padding-inline:10px}
+@media(max-width:600px){.best{grid-template-columns:minmax(0,1fr)}.tlr{grid-template-columns:80px minmax(0,1fr)}}
+</style>
+<section class="view band" id="v-when"><div class="wrap">
+  <h2>Find a night</h2>
+  <p class="lede">Mark every evening you could come, and the hours if they matter. The group view shows where everyone overlaps and ranks the best times.</p>
+  <div id="whenorg"></div>
+  <div class="card" id="whenmine"></div>
+  <div class="card" style="margin-top:16px" id="whenall"></div>
+</div></section>
+
+<style>
+#v-read.band{padding-bottom:120px}
+.rtools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.script{max-width:760px;margin:0 auto;font-size:var(--fs,18px)}
+.scn{font-family:"IM Fell English",serif;font-size:1.4em;margin:1.6em 0 .6em;color:var(--wine)}
+.e{display:grid;grid-template-columns:minmax(0,1fr);padding:.45em .7em;border-radius:10px;border-left:4px solid transparent;cursor:pointer;scroll-margin:40vh}
+.e .who{font-size:.72em;font-weight:700;letter-spacing:.02em;color:var(--mut)}
+.e .who em{font-style:normal;font-weight:400}
+.e .t{white-space:pre-line;font-family:"IM Fell English",Georgia,serif;font-size:1.05em;line-height:1.45}
+.e.sd .t{font-style:italic;color:var(--mut);font-size:.95em}
+.e.mine{background:var(--mine)}.e.mine .t{font-weight:700;font-family:Figtree,sans-serif;font-size:.98em}
+.e.mine .who{color:var(--ink)}
+.e.cur{border-left-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
+.cue{position:fixed;left:0;right:0;bottom:0;z-index:9;background:var(--card);border-top:1px solid var(--line);padding:10px max(4vw,12px) calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
+.cue .msg{font-weight:700;font-size:17px;line-height:1.25}
+.cue .msg small{display:block;font-weight:400;color:var(--mut);font-size:14px}
+.cue.soon{background:#fff1c2;color:#3a2a00}.cue.soon .msg small{color:#6b5a1e}
+.cue.now{background:var(--gold);color:#3a2a00;animation:pulse 1.2s ease-in-out infinite}.cue.now .msg small{color:#4d3c00}
+.cue[hidden]{display:none}.cue button{min-width:64px}.cue .nx{min-width:96px}
+@keyframes pulse{50%{filter:brightness(1.08)}}
+</style>
+<section class="view band" id="v-read"><div class="wrap" id="readbox"></div></section>
+<div class="cue" id="cue" hidden><button id="bk" aria-label="Previous line">Back</button><div class="msg" id="cuemsg"></div><button class="pri nx" id="nx">Next</button></div>
+</main>
+<footer class="band mut sm"><div class="wrap">Texts: the public-domain Moby edition of the complete works, as published at <a href="https://shakespeare.mit.edu/" style="color:inherit">shakespeare.mit.edu</a>. Pairings are classic suggestions, not rules. Running times assume a relaxed read-aloud pace of about 140 words a minute. To invite friends, send them this page's link.</div></footer>
+
+<script>
+{
+const PLAYS=[["allswell","All's Well That Ends Well","Comedy"],["asyoulikeit","As You Like It","Comedy"],["comedy_errors","The Comedy of Errors","Comedy"],["cymbeline","Cymbeline","Comedy"],["lll","Love's Labour's Lost","Comedy"],["measure","Measure for Measure","Comedy"],["merry_wives","The Merry Wives of Windsor","Comedy"],["merchant","The Merchant of Venice","Comedy"],["midsummer","A Midsummer Night's Dream","Comedy"],["much_ado","Much Ado About Nothing","Comedy"],["pericles","Pericles, Prince of Tyre","Comedy"],["taming_shrew","The Taming of the Shrew","Comedy"],["tempest","The Tempest","Comedy"],["troilus_cressida","Troilus and Cressida","Comedy"],["twelfth_night","Twelfth Night","Comedy"],["two_gentlemen","Two Gentlemen of Verona","Comedy"],["winters_tale","The Winter's Tale","Comedy"],["1henryiv","Henry IV, Part 1","History"],["2henryiv","Henry IV, Part 2","History"],["henryv","Henry V","History"],["1henryvi","Henry VI, Part 1","History"],["2henryvi","Henry VI, Part 2","History"],["3henryvi","Henry VI, Part 3","History"],["henryviii","Henry VIII","History"],["john","King John","History"],["richardii","Richard II","History"],["richardiii","Richard III","History"],["cleopatra","Antony and Cleopatra","Tragedy"],["coriolanus","Coriolanus","Tragedy"],["hamlet","Hamlet","Tragedy"],["julius_caesar","Julius Caesar","Tragedy"],["lear","King Lear","Tragedy"],["macbeth","Macbeth","Tragedy"],["othello","Othello","Tragedy"],["romeo_juliet","Romeo and Juliet","Tragedy"],["timon","Timon of Athens","Tragedy"],["titus","Titus Andronicus","Tragedy"]];
+const PT=Object.fromEntries(PLAYS.map(p=>[p[0],p[1]]));
+const WINES=[["cab","Cabernet Sauvignon","red"],["merlot","Merlot","red"],["pinotn","Pinot Noir","red"],["malbec","Malbec","red"],["syrah","Syrah / Shiraz","red"],["zin","Zinfandel","red"],["chianti","Chianti / Sangiovese","red"],["chard","Chardonnay","white"],["sauvb","Sauvignon Blanc","white"],["ries","Riesling","white"],["pinotg","Pinot Grigio","white"],["rose","Rosé","pink"],["spark","Prosecco / Champagne","sparkling"],["port","Port","dessert"]];
+const CHEESES=[["ched","Aged Cheddar"],["brie","Brie"],["cam","Camembert"],["gouda","Aged Gouda"],["manch","Manchego"],["parm","Parmigiano-Reggiano"],["gruy","Gruyère"],["comte","Comté"],["blue","Blue / Stilton"],["goat","Goat cheese"],["moz","Fresh Mozzarella"],["pec","Pecorino"],["hav","Havarti"],["burr","Burrata"]];
+const PAIR={cab:["ched","gouda","parm"],merlot:["gouda","manch","gruy"],pinotn:["brie","gruy","comte","cam"],malbec:["manch","blue","ched"],syrah:["gouda","ched","blue"],zin:["ched","gouda","blue"],chianti:["parm","pec","moz"],chard:["brie","gruy","hav","cam"],sauvb:["goat","moz","hav"],ries:["blue","gouda","hav"],pinotg:["moz","burr","hav"],rose:["goat","brie","manch"],spark:["brie","cam","parm"],port:["blue","ched"]};
+const WN=Object.fromEntries(WINES.map(w=>[w[0],w[1]])),CN=Object.fromEntries(CHEESES.map(c=>[c[0],c[1]]));
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem("wcs_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("wcs_"+k,JSON.stringify(v))}catch(e){}}};
+
+let db=null,user=null,room=null,me=LS.get("localId",null)||("local-"+Math.random().toString(36).slice(2));LS.set("localId",me);
+let isOrg=false,online=false,MODE="local",pendingRm=null,fbUid=null;
+const S={members:{},state:{},live:null,loaded:{m:false,st:false}};
+const RUN={"1henryiv":171,"1henryvi":146,"2henryiv":184,"2henryvi":174,"3henryvi":167,"allswell":161,"asyoulikeit":152,"cleopatra":169,"comedy_errors":102,"coriolanus":189,"cymbeline":190,"hamlet":211,"henryv":183,"henryviii":166,"john":146,"julius_caesar":136,"lear":180,"lll":150,"macbeth":117,"measure":152,"merchant":149,"merry_wives":150,"midsummer":115,"much_ado":148,"othello":184,"pericles":126,"richardii":156,"richardiii":202,"romeo_juliet":170,"taming_shrew":146,"tempest":114,"timon":127,"titus":141,"troilus_cressida":182,"twelfth_night":139,"two_gentlemen":120,"winters_tale":175};
+function hrs(m){const q=Math.round(m/15)/4,h=Math.floor(q),f=q-h;return (h||"")+(f===.25?"¼":f===.5?"½":f===.75?"¾":"")+" hr"}
+function personalLink(){return location.origin+location.pathname+"?me="+encodeURIComponent(me)}
+let mine=LS.get("mine",{});const NAMES={};
+let PLAY=null,PLAYID=null,FLAT=[],INFO=null,pos=0,view="home",follow=true;
+
+function note(html){const n=$("#note");n.innerHTML=html;n.style.display=html?"block":"none";$("#noteband").style.display=html?"block":"none"}
+function nameOf(id){const m=S.members[id];return (m&&m.nick)||NAMES[id]||(id===me?"You":"Someone")}
+function memberIds(){return Object.keys(S.members).filter(id=>S.members[id]&&S.members[id].joined).sort((a,b)=>(S.members[a].joined||0)-(S.members[b].joined||0))}
+function readers(){return memberIds().filter(id=>S.members[id].reads!==false)}
+
+/* ---------- saving ---------- */
+let saveT=null,saving=false,dirty=false;
+function saveMine(){LS.set("mine",mine);if(!online)return;dirty=true;clearTimeout(saveT);saveT=setTimeout(flush,450)}
+async function flush(){if(saving||!dirty)return;saving=true;dirty=false;try{await db.doc("members/"+me).set(JSON.parse(JSON.stringify(mine)))}catch(e){note("Your last change didn't save. You may need access that lets you interact with this page; ask the organizer.")}saving=false;if(dirty)flush()}
+let stWriting=false;
+async function setState(patch){if(!online){Object.assign(S.state,patch);renderAll();return}
+  if(!S.loaded.st){note("Still loading the shared plan, try again in a second.");return}
+  const next=Object.assign({},S.state,patch);S.state=next;renderAll();
+  if(stWriting)await new Promise(r=>setTimeout(r,400));stWriting=true;
+  try{await db.doc("state/main").set(JSON.parse(JSON.stringify(next)))}catch(e){note("Only the organizer can change that.")}stWriting=false}
+
+/* ---------- header ---------- */
+function renderProg(){
+  const st=S.state,ids=memberIds(),b=boardPicks();
+  const cells=[["The play",st.playId?PT[st.playId]:st.playGroup&&GROUPS[st.playGroup]?GROUPS[st.playGroup].t+", part to be chosen":"","Being voted on"],["The night",st.night?nightLabel(st.night):"","Not set yet"],["The company",ids.length?ids.length+(ids.length===1?" reader":" readers"):"","Gathering"],["The board",b.length?b.map(x=>WN[x.w]).slice(0,2).join(", ")+(b.length>2?" and more":""):"","To be decided"]];
+  $("#prog").innerHTML=cells.map(c=>`<div><b>${c[0]}</b><span class="${c[1]?"":"no"}">${esc(c[1]||c[2])}</span></div>`).join("");
+}
+
+/* ---------- company ---------- */
+function renderHome(){
+  const j=S.members[me]&&S.members[me].joined;
+  $("#joinbox").innerHTML=j?`<h3 style="font-size:24px;margin-bottom:8px">You're in</h3>
+    <label class="sm mut" for="nick">Name shown to the group</label>
+    <div class="row" style="margin:6px 0 12px"><input id="nick" value="${esc(mine.nick||"")}" maxlength="30" style="flex:1"><button id="nicksave">Save</button></div>
+    <label class="row sm"><input type="checkbox" id="reads" ${mine.reads!==false?"checked":""} style="min-height:auto;width:20px;height:20px"> I'm reading a part (untick to just come for the wine)</label>
+    ${MODE==="fb"?`<p class="sm" style="margin:14px 0 6px"><b>Your personal link.</b> <span class="mut">Open it on your phone or another computer to pick up where you left off. Keep it to yourself, since anyone with it can change your answers.</span></p><button id="copylink">Copy my link</button>`:""}
+    ${isOrg?`<p class="sm mut" style="margin:12px 0 0">You're the organizer: you lock the play, run the casting, set the date window and pick the night.</p>`:MODE==="fb"?`<form id="orgf" class="row sm" style="margin-top:14px"><input id="orgcode" placeholder="Organizer code" aria-label="Organizer code" style="flex:1"><button type="submit">I'm the organizer</button></form>`:""}`
+   :`<h3 style="font-size:24px;margin-bottom:8px">Join the reading</h3><p class="mut sm" style="margin:0 0 10px">${online?"No account needed. Your name is how the group sees you in the cast list.":"Shared planning isn't connected on this copy yet. You can still browse plays and scripts."}</p>
+    <form id="joinf" class="row"><input id="jn" placeholder="Your name" maxlength="30" required style="flex:1"><button class="pri" type="submit" ${online?"":"disabled"}>Join</button></form>`;
+  const ids=memberIds(),st=S.state;
+  $("#members").innerHTML=ids.length?ids.map(id=>{const m=S.members[id];const t=[["Genre",m.genre?1:0],["Play vote",(m.votes||[]).length],["Parts",(m.prefs||[]).length||m.load],["Wine and cheese",Object.keys(m.wc||{}).length+Object.keys(m.ch||{}).length],["Dates",Object.keys(m.cal||{}).length]];
+    return `<div class="mem"><div><b>${esc(nameOf(id))}</b>${id===me?' <span class="pill">you</span>':""}${m.reads===false?' <span class="pill">just sipping</span>':""}<div class="ticks" style="margin-top:6px">${t.map(x=>`<span class="tick ${x[1]?"ok":""}">${x[1]?"✓ ":""}${x[0]}</span>`).join("")}</div></div>${isOrg&&id!==me?`<button class="sm" data-rm="${esc(id)}" style="min-height:36px">${pendingRm===id?"Tap again to remove":"Remove"}</button>`:""}</div>`}).join(""):`<p class="mut">Nobody yet. Be the first.</p>`;
+}
+
+/* ---------- play vote ---------- */
+const GENRES=[["Comedy","Comedies"],["History","Histories"],["Tragedy","Tragedies"]];
+const GROUPS={henryiv:{t:"Henry IV",g:"History",parts:["1henryiv","2henryiv"]},henryvi:{t:"Henry VI",g:"History",parts:["1henryvi","2henryvi","3henryvi"]}};
+const PARTOF={};for(const k in GROUPS)GROUPS[k].parts.forEach((p,i)=>PARTOF[p]=k);
+const ITEMS=[];for(const p of PLAYS){if(PARTOF[p[0]]){const k=PARTOF[p[0]];if(!ITEMS.some(x=>x.id===k))ITEMS.push({id:k,t:GROUPS[k].t,g:GROUPS[k].g,n:GROUPS[k].parts.length})}else ITEMS.push({id:p[0],t:p[1],g:p[2]})}
+const ITN=Object.fromEntries(ITEMS.map(x=>[x.id,x]));
+const vkey=id=>PARTOF[id]||id;
+function runOf(id){if(GROUPS[id]){const r=GROUPS[id].parts.map(p=>RUN[p]);const a=hrs(Math.min(...r)),b=hrs(Math.max(...r));return (a===b?a:a.replace(" hr","")+"–"+b)+" each"}return "about "+hrs(RUN[id]||0)}
+function tally(){const t={};for(const id of memberIds())for(const p of new Set((S.members[id].votes||[]).map(vkey)))(t[p]=t[p]||[]).push(id);return t}
+function gtally(){const t={};for(const id of memberIds()){const g=S.members[id].genre;if(g)(t[g]=t[g]||[]).push(id)}return t}
+function outcome(){
+  const gt=gtally(),t=tally();const gmax=Math.max(0,...GENRES.map(g=>(gt[g[0]]||[]).length));
+  const lead=gmax?GENRES.map(g=>g[0]).filter(g=>(gt[g]||[]).length===gmax):[];
+  const ranked=ITEMS.filter(x=>lead.includes(x.g)&&t[x.id]).sort((a,b)=>t[b.id].length-t[a.id].length);
+  const top=ranked.length?t[ranked[0].id].length:0;
+  return {gt,t,lead,ranked,winners:ranked.filter(x=>t[x.id].length===top)};
+}
+function ptally(g){const t={};for(const id of memberIds()){const p=(S.members[id].part||{})[g];if(p)(t[p]=t[p]||[]).push(id)}return t}
+function renderPlay(){
+  const st=S.state,my=new Set((mine.votes||[]).map(vkey)),o=outcome(),ids=memberIds();
+  const gname=g=>GENRES.find(x=>x[0]===g)[1];
+  $("#genres").innerHTML=`<h3 style="font-size:24px;margin-bottom:4px">Step 1: comedy, history or tragedy?</h3><p class="mut sm" style="margin:0 0 10px">One vote each. Play votes only count inside the winning genre.</p>
+   <div class="plays">${GENRES.map(([g,n])=>{const v=o.gt[g]||[];return `<button class="pl ${mine.genre===g?"on":""} ${o.lead.length===1&&o.lead[0]===g?"chosen":""}" data-genre="${g}" aria-pressed="${mine.genre===g}"><span><span class="n">${n}</span><br><span class="who">${v.length?esc(v.map(nameOf).join(", ")):"&nbsp;"}</span></span><span class="c">${v.length||""}</span></button>`}).join("")}</div>`;
+  let L;
+  if(st.playId){L=`<div class="row"><div><span class="mut sm">Locked in</span><h3 style="font-size:28px">${esc(PT[st.playId])} <span class="mut sm" style="font-family:Figtree">about ${hrs(RUN[st.playId]||0)}</span></h3></div>${isOrg?`<button id="unlock">Reopen voting</button>`:""}</div>`}
+  else if(st.playGroup&&GROUPS[st.playGroup]){const G=GROUPS[st.playGroup],pt=ptally(st.playGroup),myp=(mine.part||{})[st.playGroup];
+    L=`<div class="row"><div><span class="mut sm">The group chose</span><h3 style="font-size:28px">${esc(G.t)}</h3></div>${isOrg?`<button id="unlock">Reopen voting</button>`:""}</div>
+    <p style="margin:12px 0 8px"><b>Step 3: which part?</b> <span class="mut sm">One vote each.</span></p>
+    <div class="plays">${G.parts.map((p,i)=>{const v=pt[p]||[];return `<button class="pl ${myp===p?"on":""}" data-part="${p}" aria-pressed="${myp===p}"><span><span class="n">Part ${i+1}</span> <span class="who">· about ${hrs(RUN[p])}</span><br><span class="who">${v.length?esc(v.map(nameOf).join(", ")):"&nbsp;"}</span></span><span class="c">${v.length||""}</span></button>`}).join("")}</div>
+    ${isOrg?`<div class="row" style="margin-top:10px">${G.parts.map((p,i)=>`<button class="lock" data-p="${p}">Lock in Part ${i+1}</button>`).join("")}</div>`:`<p class="sm mut" style="margin:8px 0 0">The organizer locks in the part.</p>`}`}
+  else if(!o.lead.length){L=`<p class="mut" style="margin:0">No genre votes yet. Start with step 1 above.</p>`}
+  else{const gl=o.lead.map(gname).join(" and ")+(o.lead.length>1?" (tied)":"");
+    L=`<span class="mut sm">Leading genre</span><h3 style="font-size:26px;margin-bottom:8px">${esc(gl)} <span class="mut sm" style="font-family:Figtree">${(o.gt[o.lead[0]]||[]).length} of ${ids.length}</span></h3>`+
+     (o.winners.length?`<span class="mut sm">${o.winners.length>1?"Tied for the lead":"Leading play"} within ${o.lead.length>1?"them":"it"}</span>${o.winners.map(x=>`<div class="row" style="padding:6px 0"><span><b>${esc(x.t)}</b>${x.n?` <span class="pill">${x.n} parts</span>`:""} <span class="mut sm">${o.t[x.id].length} vote${o.t[x.id].length>1?"s":""}</span></span>${isOrg?`<button class="pri lock" data-p="${x.id}">Lock in</button>`:""}</div>`).join("")}${isOrg?"":`<p class="sm mut" style="margin:6px 0 0">The organizer locks in the winner.</p>`}`
+      :`<p class="mut" style="margin:0">No play votes in ${o.lead.length>1?"those genres":"this genre"} yet.</p>`)}
+  $("#leader").innerHTML=L;
+  const order=[...GENRES].sort((a,b)=>(o.lead.includes(b[0])?1:0)-(o.lead.includes(a[0])?1:0));
+  $("#playlist").innerHTML=`<h3 style="font-size:24px;margin:22px 0 4px">Step 2: vote for up to three plays</h3><p class="mut sm" style="margin:0">Vote anywhere you like. If your genre loses, your picks in it won't count.</p>`+
+   order.map(([g,n])=>{const out=o.lead.length&&!o.lead.includes(g);return `<div class="genre" style="${out?"opacity:.55":""}"><h3>${n}${out?' <span class="mut sm" style="font-family:Figtree">not leading, votes here don\'t count right now</span>':""}</h3><div class="plays">${ITEMS.filter(x=>x.g===g).map(x=>{const v=o.t[x.id]||[];const ch=st.playGroup===x.id||(st.playId&&vkey(st.playId)===x.id);return `<button class="pl ${my.has(x.id)?"on":""} ${ch?"chosen":""}" data-vote="${x.id}" aria-pressed="${my.has(x.id)}"><span><span class="n">${esc(x.t)}</span>${x.n?` <span class="pill">${x.n} parts</span>`:""} <span class="who" style="white-space:nowrap">· ${runOf(x.id)}</span><br><span class="who">${v.length?esc(v.map(nameOf).join(", ")):"&nbsp;"}</span></span><span class="c">${v.length||""}</span></button>`}).join("")}</div></div>`}).join("");
+}
+
+/* ---------- play data ---------- */
+async function loadPlay(id){
+  if(PLAYID===id&&PLAY)return PLAY;
+  PLAYID=id;PLAY=null;
+  try{const r=await fetch("plays/"+id+".json");PLAY=await r.json()}catch(e){PLAY=null;note("Couldn't load that script. Try reloading the page.");return null}
+  if(PLAYID!==id)return null;
+  FLAT=[];const words=PLAY.c.map(()=>0),sw=PLAY.c.map(()=>({}));let act="",n=0;
+  PLAY.sc.forEach((sc,si)=>{
+    const a=(sc.a||"").replace(/^ACT\s+/i,"");if(sc.a!==act){act=sc.a;n=0}n++;
+    sc.lab=/^[IVX]+$/.test(a)?roman(a)+"."+n:(sc.a||"Scene");
+    sc.l.forEach((e,j)=>{FLAT.push([si,j]);const sp=Array.isArray(e[0])?e[0]:[e[0]];const w=e[1].split(/\s+/).length;for(const c of sp)if(c>=0){words[c]+=w;sw[c][si]=(sw[c][si]||0)+w}})});
+  INFO={words,sw,total:words.reduce((a,b)=>a+b,0)};
+  return PLAY;
+}
+function roman(s){const v={I:1,V:5,X:10};let t=0;for(let i=0;i<s.length;i++){const a=v[s[i]],b=v[s[i+1]]||0;t+=a<b?-a:a}return t}
+
+/* ---------- casting ---------- */
+function autoCast(){
+  const ids=readers();if(!ids.length||!PLAY)return null;
+  const mult=id=>[.6,1,1.5][S.members[id].load??1];
+  const sumM=ids.reduce((a,id)=>a+mult(id),0),avg=INFO.total/ids.length;
+  const units=[];
+  PLAY.c.forEach((name,c)=>{const w=INFO.words[c];if(!w)return;const scs=Object.keys(INFO.sw[c]).map(Number).sort((a,b)=>a-b);
+    let k=ids.length>1&&w>.45*avg?Math.min(Math.ceil(w/(.45*avg)),ids.length,scs.length):1;
+    if(k<=1){units.push({c,a:scs[0],b:scs[scs.length-1],w});return}
+    const goal=w/k;let cur=null;
+    for(const s of scs){if(!cur)cur={c,a:s,b:s,w:0};cur.b=s;cur.w+=INFO.sw[c][s];if(cur.w>=goal&&units.filter(u=>u.c===c).length<k-1){units.push(cur);cur=null}}
+    if(cur)units.push(cur)});
+  units.sort((x,y)=>y.w-x.w);
+  const load={},busy={};ids.forEach(id=>{load[id]=0;busy[id]={}});
+  for(const u of units){let best=null,bs=1e9;const sc=Object.keys(INFO.sw[u.c]).map(Number).filter(s=>s>=u.a&&s<=u.b);
+    for(const id of ids){const tgt=INFO.total*mult(id)/sumM;let score=(load[id]+u.w)/tgt;
+      let clash=0;for(const s of sc)if(busy[id][s]&&busy[id][s].some(c=>c!==u.c))clash++;score+=clash*.35;
+      if((S.members[id].prefs||[]).includes(PLAY.c[u.c]))score-=.3;
+      if(score<bs){bs=score;best=id}}
+    u.m=best;load[best]+=u.w;for(const s of sc)(busy[best][s]=busy[best][s]||[]).push(u.c)}
+  units.sort((x,y)=>x.c-y.c||x.a-y.a);
+  return units.map(u=>({c:u.c,a:u.a,b:u.b,w:u.w,m:u.m}));
+}
+function castFor(){const st=S.state;return st.cast&&st.cast.play===PLAYID?st.cast.units||[]:[]}
+function readerOf(c,si){for(const u of castFor())if(u.c===c&&si>=u.a&&si<=u.b)return u.m;return null}
+function unitLabel(u){const n=castFor().filter(x=>x.c===u.c).length;if(n<2)return"whole part";const A=PLAY.sc[u.a].lab,B=PLAY.sc[u.b].lab;return A===B?"scene "+A:"scenes "+A+" to "+B}
+
+async function renderParts(){
+  const box=$("#partsbox"),st=S.state;
+  if(!st.playId){box.innerHTML=`<h2>Parts</h2><p class="lede">Parts open once the play is locked in. Head to <a href="#play">The play</a> to vote.</p>`;return}
+  if(!await loadPlay(st.playId))return;if(PLAYID!==st.playId)return;
+  const prefs=new Set(mine.prefs||[]),load=mine.load??1,units=castFor(),ids=readers();
+  const order=PLAY.c.map((n,i)=>i).filter(i=>INFO.words[i]).sort((a,b)=>INFO.words[b]-INFO.words[a]);
+  const mx=INFO.words[order[0]]||1;
+  const myLoad={};units.forEach(u=>myLoad[u.m]=(myLoad[u.m]||0)+u.w);
+  box.innerHTML=`<h2>Parts in ${esc(PT[st.playId])}</h2>
+  <p class="lede">Star up to three parts you'd love to read and say how much you want to read. Casting splits the long leads by scene so everyone gets a fair share of the evening.</p>
+  ${units.length?`<div class="card" style="margin-bottom:16px"><div class="row" style="justify-content:space-between"><h3 style="font-size:24px">The cast</h3>${isOrg?`<button id="recast">Recast</button>`:""}</div>
+   ${[...new Set(units.map(u=>u.m))].map(id=>{const us=units.filter(u=>u.m===id);const pct=Math.round(100*(myLoad[id]||0)/INFO.total);
+     return `<div class="castm"><h4><span>${esc(nameOf(id))}${id===me?' <span class="pill">you</span>':""}</span><span class="mut sm">${pct}% of the words</span></h4>
+     ${us.map(u=>`<div class="unit"><b>${esc(PLAY.c[u.c])}</b><span class="mut sm">${unitLabel(u)}, ${u.w.toLocaleString()} words</span>${isOrg?`<select data-u="${units.indexOf(u)}" aria-label="Reader for ${esc(PLAY.c[u.c])}">${ids.map(r=>`<option value="${esc(r)}" ${r===u.m?"selected":""}>${esc(nameOf(r))}</option>`).join("")}</select>`:""}</div>`).join("")}</div>`}).join("")}
+   <label class="row sm" style="margin-top:10px">${isOrg?`<input type="checkbox" id="narr" ${st.cast.narr?"checked":""} style="min-height:auto;width:20px;height:20px">`:""} ${st.cast.narr?"Stage directions read by <b>"+esc(nameOf(st.cast.narr))+"</b>":isOrg?"Have someone read the stage directions aloud":""}</label></div>`
+   :`<div class="card" style="margin-bottom:16px"><h3 style="font-size:24px;margin-bottom:6px">No cast yet</h3><p class="mut" style="margin:0 0 10px">${ids.length} reader${ids.length===1?"":"s"} so far. ${isOrg?"Cast whenever everyone has starred their parts; you can recast if someone joins later.":"The organizer casts once everyone has starred their parts."}</p>${isOrg?`<button class="pri" id="recast" ${ids.length?"":"disabled"}>Cast the play</button>`:""}</div>`}
+  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:12px"><h3 style="font-size:24px">Your wishes</h3>
+   <div class="seg" role="group" aria-label="How much do you want to read">${["A little","Fair share","Lots"].map((l,i)=>`<button data-load="${i}" class="${load===i?"on":""}">${l}</button>`).join("")}</div></div>
+   <div class="chars">${order.map(i=>`<div class="ch"><button class="star ${prefs.has(PLAY.c[i])?"on":""}" data-star="${esc(PLAY.c[i])}" aria-label="Star ${esc(PLAY.c[i])}" aria-pressed="${prefs.has(PLAY.c[i])}">★</button><div><b>${esc(PLAY.c[i])}</b><div class="bar"><i style="width:${(100*INFO.words[i]/mx).toFixed(1)}%"></i></div></div><span class="mut sm" style="text-align:right">${Math.round(100*INFO.words[i]/INFO.total)||"<1"}% · ${INFO.words[i].toLocaleString()}</span></div>`).join("")}</div></div>`;
+}
+
+/* ---------- board ---------- */
+function scores(key){const t={};for(const id of memberIds()){const v=S.members[id][key]||{};for(const k in v)t[k]=(t[k]||0)+(v[k]>0?1:-1.5)}return t}
+function boardPicks(){const ws=scores("wc"),cs=scores("ch");
+  const wl=Object.entries(ws).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  return wl.map(([w])=>{const opts=PAIR[w].map(c=>[c,cs[c]||0]).filter(x=>x[1]>-1).sort((a,b)=>b[1]-a[1]);return {w,c:opts.slice(0,2).map(x=>x[0])}})}
+function renderBoard(){
+  const ws=scores("wc"),cs=scores("ch"),a=mine.wc||{},b=mine.ch||{};
+  const chip=(id,label,v,sc,kind,sub)=>`<button class="it ${v>0?"like":v<0?"no":""}" data-k="${kind}" data-id="${id}" aria-label="${esc(label)}">${esc(label)}${sub?` <small>${sub}</small>`:""}${sc?` <small>${sc>0?"+":""}${Math.round(sc*10)/10}</small>`:""}</button>`;
+  $("#wines").innerHTML=WINES.map(w=>chip(w[0],w[1],a[w[0]],ws[w[0]],"wc",w[2])).join("");
+  $("#cheeses").innerHTML=CHEESES.map(c=>chip(c[0],c[1],b[c[0]],cs[c[0]],"ch","")).join("");
+  const p=boardPicks();
+  $("#boardout").innerHTML=p.length?p.map(x=>`<div class="pair"><b>${esc(WN[x.w])}</b><span>${x.c.length?"with "+x.c.map(c=>esc(CN[c])).join(" or "):"<span class='mut'>no cheese match the group likes yet</span>"}</span></div>`).join(""):`<p class="mut" style="margin:6px 0 0">Once a few people mark what they like, the board fills in here.</p>`;
+}
+
+/* ---------- when ---------- */
+const DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const ymd=dt=>dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0");
+const pd=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const hl=h=>{const x=h%24;return (((x+11)%12)+1)+(x<12?"am":"pm")};
+function win(){const w=S.state.win;if(w&&w.from&&w.to&&w.from<=w.to)return w;const t=new Date(),n=new Date(t.getFullYear(),t.getMonth()+1,1);return {from:ymd(n),to:ymd(new Date(n.getFullYear(),n.getMonth()+1,0)),h0:12,h1:24}}
+function wdays(w){const out=[];const e=pd(w.to);for(let d=pd(w.from);d<=e&&out.length<120;d.setDate(d.getDate()+1))out.push(ymd(d));return out}
+function whours(w){const o=[];for(let h=w.h0;h<w.h1;h++)o.push(h);return o}
+function nightLabel(n){if(!n||!n.d)return"";return pd(n.d).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})+", "+hl(n.a).replace(/(am|pm)$/,m=>n.b%24<12===n.a<12?"":m)+"–"+hl(n.b)}
+const SEL=new Set();let rFrom=null,rTo=null,DETAIL=null,minLen=LS.get("minLen",2),drag=null;
+function calCell(d,inner,cls){return `<div class="cd ${cls}" data-day="${d}"><span>${pd(d).getDate()}</span>${inner}</div>`}
+function monthGrids(w,cellFn){const ds=wdays(w),by={};ds.forEach(d=>{const k=d.slice(0,7);(by[k]=by[k]||[]).push(d)});
+  return `<div class="months">${Object.entries(by).map(([k,list])=>{const f=pd(list[0]);const lead=f.getDay();
+    return `<div class="mon"><h4>${f.toLocaleDateString(undefined,{month:"long",year:"numeric"})}</h4><div class="cal">${DOW.map(x=>`<span class="dw">${x[0]}${x[1]}</span>`).join("")}${'<div class="cd off"></div>'.repeat(lead)}${list.map(cellFn).join("")}</div></div>`}).join("")}</div>`}
+function bestTimes(len){const w=win(),H=whours(w),ids=memberIds(),out=[];
+  for(const d of wdays(w)){let best=null;
+    for(let i=0;i<H.length;i++)for(let j=i+len;j<=H.length;j++){let full=0,part=0;const miss=[];
+      for(const id of ids){const c=((S.members[id].cal||{})[d])||{};let mn=2;for(let k=i;k<j;k++)mn=Math.min(mn,c[H[k]]||0);if(mn===2)full++;else if(mn===1)part++;else miss.push(id)}
+      const sc=full+part*.5;if(sc>0&&(!best||sc>best.sc||(sc===best.sc&&j-i>best.b-best.a)))best={d,a:H[i],b:H[j-1]+1,full,part,miss,sc}}
+    if(best)out.push(best)}
+  return out.sort((x,y)=>y.sc-x.sc||(y.b-y.a)-(x.b-x.a)||x.d.localeCompare(y.d)).slice(0,6)}
+function renderWhen(){
+  const w=win(),H=whours(w),ids=memberIds(),st=S.state,cal=mine.cal||{};
+  if(rFrom==null||rFrom<w.h0||rFrom>=w.h1)rFrom=w.h0;if(rTo==null||rTo>w.h1||rTo<=rFrom)rTo=w.h1;
+  const hopt=(v,lo,hi)=>{let s="";for(let h=lo;h<=hi;h++)s+=`<option value="${h}" ${h===v?"selected":""}>${hl(h)}</option>`;return s};
+  $("#whenorg").innerHTML=isOrg?`<form class="card row" id="winf" style="margin-bottom:16px"><b>Window</b><label class="sm">From <input type="date" id="wf" value="${w.from}"></label><label class="sm">to <input type="date" id="wt" value="${w.to}"></label><label class="sm">between <select id="wh0">${hopt(w.h0,8,22)}</select></label><label class="sm">and <select id="wh1">${hopt(w.h1,9,24)}</select></label><button type="submit">Save window</button></form>`:"";
+  const strip=d=>`<div class="strip">${H.map(h=>{const v=(cal[d]||{})[h];return `<i class="${v===2?"f":v===1?"m":""}"></i>`}).join("")}</div>`;
+  $("#whenmine").innerHTML=`<h3 style="font-size:24px;margin-bottom:4px">When you're free</h3>
+   <p class="mut sm" style="margin:0 0 10px">Build up your times one batch at a time. Highlight some days, set the times for them, and save. Then highlight another set with different times. To change one day on its own, tap it or use Change in your list below.</p>
+   <div class="row">${[["wkn","All weeknights"],["wke","All weekends"],["d5","Fridays"],["d6","Saturdays"],["d0","Sundays"],["all","Every day"]].map(([k,l])=>`<button class="sm" data-pick-days="${k}" style="min-height:40px">${l}</button>`).join("")}</div>
+   ${monthGrids(w,d=>calCell(d,strip(d),(SEL.has(d)?"sel ":"")+(cal[d]?"has":"")))}
+   <div class="key"><span><i style="background:var(--wine)"></i>Free</span><span><i style="background:var(--gold)"></i>If needed</span><span><i style="background:var(--wine2)"></i>Not free</span><span><i style="background:none;outline:2px solid var(--gold)"></i>Highlighted now</span><span>Each bar is one hour, ${hl(w.h0)} to ${hl(w.h1)}</span></div>
+   <div id="selpanel"></div><div id="chosen"></div>`;
+  renderSelPanel();renderChosen();
+  const best=bestTimes(minLen),n=ids.length||1;
+  const heat=d=>{let top=0,cnt=0;for(const h of H){let s=0;for(const id of ids){const v=(((S.members[id].cal||{})[d])||{})[h]||0;s+=v===2?1:v===1?.5:0}if(s>top)top=s}
+    for(const id of ids){if(Object.values(((S.members[id].cal||{})[d])||{}).some(v=>v>0))cnt++}
+    const a=top/n;return {style:a?`background:color-mix(in srgb,var(--wine) ${Math.round(15+a*75)}%,var(--card));color:${a>.5?"#fff":"inherit"}`:"",cnt}};
+  const det=DETAIL&&wdays(w).includes(DETAIL)?DETAIL:null;
+  $("#whenall").innerHTML=`<h3 style="font-size:24px;margin-bottom:4px">Everyone</h3><p class="mut sm" style="margin:0">Darker days suit more people. Tap a day to see who's free hour by hour.</p>
+   ${monthGrids(w,d=>{const x=heat(d);return `<div class="cd ${d===det?"cur":""}" data-gday="${d}" style="${x.style}"><span>${pd(d).getDate()}</span><span class="n2">${x.cnt?x.cnt+"/"+ids.length:""}</span></div>`})}
+   ${det?`<div class="card" style="margin-bottom:14px"><b>${esc(pd(det).toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"}))}</b>
+     <div class="tl"><div class="tlr"><span></span><div class="tlh">${H.map(h=>`<span>${hl(h)}</span>`).join("")}</div></div>
+     ${ids.map(id=>{const c=((S.members[id].cal||{})[det])||{};return `<div class="tlr"><span>${esc(nameOf(id))}</span><div class="tlb">${H.map(h=>`<i class="${c[h]===2?"f":c[h]===1?"m":""}"></i>`).join("")}</div></div>`}).join("")}</div></div>`:""}
+   <div class="row" style="justify-content:space-between"><h3 style="font-size:22px">Best times</h3><label class="sm">At least <select id="minlen">${[1,2,3,4,5].map(x=>`<option value="${x}" ${x===minLen?"selected":""}>${x} hour${x>1?"s":""}</option>`).join("")}</select></label></div>
+   ${best.length?best.map(b=>{const set=st.night&&st.night.d===b.d&&st.night.a===b.a&&st.night.b===b.b;return `<div class="best ${set?"set":""}"><div><div class="d">${esc(nightLabel(b))}${set?' <span class="pill">the night</span>':""}</div><div class="mut sm">${b.full} free${b.part?", "+b.part+" if needed":""} of ${ids.length}${b.miss.length?" · can't make it: "+esc(b.miss.map(nameOf).join(", ")):" · everyone"}</div></div>${isOrg?`<button data-night="${b.d}|${b.a}|${b.b}">${set?"Unset":"Set as the night"}</button>`:""}</div>`}).join(""):`<p class="mut">Once people mark their evenings, the best overlaps appear here.</p>`}
+   ${st.night&&!best.some(b=>b.d===st.night.d)?`<p class="sm" style="margin:10px 0 0">The night: <b>${esc(nightLabel(st.night))}</b>${isOrg?` <button data-night="">Unset</button>`:""}</p>`:""}`;
+}
+function runs(o,H){const r=[];for(const x of H){const v=(o||{})[x]||0;const L=r[r.length-1];if(v&&L&&L.v===v&&L.b===x)L.b=x+1;else if(v)r.push({v,a:x,b:x+1})}return r}
+function span(a,b){return hl(a).replace(/(am|pm)$/,m=>(b%24<12)===(a<12)?"":m)+"–"+hl(b)}
+const dlab=d=>pd(d).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
+let addMode=false,chosenOpen=false;
+function prefill(){if(SEL.size!==1)return;const d=[...SEL][0];const r=runs((mine.cal||{})[d],whours(win()));if(r.length){rFrom=r[0].a;rTo=r[r.length-1].b}}
+function renderSelPanel(){const p=$("#selpanel");if(!p)return;const w=win(),list=[...SEL].sort();
+  const hopt=(v,lo,hi)=>{let s="";for(let x=lo;x<=hi;x++)s+=`<option value="${x}" ${x===v?"selected":""}>${hl(x)}</option>`;return s};
+  if(rFrom==null||rFrom<w.h0||rFrom>=w.h1)rFrom=w.h0;if(rTo==null||rTo>w.h1||rTo<=rFrom)rTo=w.h1;
+  p.innerHTML=list.length?`<div class="act" style="margin-top:12px;display:block;position:static">
+    <div class="row" style="justify-content:space-between"><b>Highlighted now: ${list.length} day${list.length>1?"s":""}</b><button class="sm" data-unsel-all="1" style="min-height:36px">Clear highlight</button></div>
+    <div class="items" style="margin:8px 0">${list.slice(0,10).map(d=>`<span class="pill">${esc(dlab(d))}<button class="x" data-unsel="${d}" aria-label="Unhighlight ${esc(dlab(d))}">✕</button></span>`).join("")}${list.length>10?`<span class="pill">and ${list.length-10} more</span>`:""}</div>
+    <div class="row"><b class="sm">Times for the highlighted days:</b><label class="sm">from <select id="rf">${hopt(rFrom,w.h0,w.h1-1)}</select></label><label class="sm">to <select id="rt">${hopt(rTo,w.h0+1,w.h1)}</select></label></div>
+    <div class="row" style="margin-top:8px"><button class="pri" data-mark="2">Save as free</button><button data-mark="1">Save as if needed</button><button data-mark="0">Not free</button></div>
+    <label class="sm" style="margin-top:10px;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="addmode" ${addMode?"checked":""} style="min-height:auto;width:20px;height:20px;flex:none;margin:1px 0 0"> <span>Add to the times already saved on these days, instead of replacing them</span></label></div>`
+   :`<div class="act mut sm" style="margin-top:12px">Tap or drag across days, or use a shortcut above, to highlight the days you want to set times for.</div>`}
+function renderChosen(){const c=$("#chosen");if(!c)return;const w=win(),H=whours(w),cal=mine.cal||{};const ds=wdays(w).filter(d=>cal[d]&&runs(cal[d],H).length);
+  c.innerHTML=`<details ${ds.length<=10||chosenOpen?"open":""} id="chdet"><summary style="margin:18px 0 4px;font-size:17px;font-weight:700;cursor:pointer">Your chosen days and times (${ds.length})</summary>`+(ds.length?ds.map(d=>`<div class="chrow"><span><b>${esc(dlab(d))}</b> <span class="mut sm">${runs(cal[d],H).map(r=>(r.v===2?"Free ":"If needed ")+span(r.a,r.b)).join(", ")}</span></span><span class="row" style="gap:6px"><button class="sm" data-edit="${d}" style="min-height:36px">Change</button><button class="sm" data-delday="${d}" style="min-height:36px" aria-label="Remove ${esc(dlab(d))}">✕</button></span></div>`).join(""):`<p class="mut sm" style="margin:0">Nothing saved yet.</p>`)+`</details>`}
+function selUI(){document.querySelectorAll("#whenmine .cd[data-day]").forEach(c=>c.classList.toggle("sel",SEL.has(c.dataset.day)));renderSelPanel()}
+/* drag selects every date between where you started and where you are, like a range */
+document.addEventListener("pointerdown",e=>{const c=e.target.closest("#whenmine .cd[data-day]");if(!c)return;e.preventDefault();const d=c.dataset.day;drag={anchor:d,base:new Set(SEL),was:SEL.size};if(!SEL.size){rFrom=null;rTo=null}dragTo(d)});
+function dragTo(d){const [a,b]=[drag.anchor,d].sort();SEL.clear();drag.base.forEach(x=>SEL.add(x));for(const x of wdays(win()))if(x>=a&&x<=b)SEL.add(x);selUI()}
+document.addEventListener("pointermove",e=>{if(!drag)return;const el=document.elementFromPoint(e.clientX,e.clientY);const c=el&&el.closest("#whenmine .cd[data-day]");if(c)dragTo(c.dataset.day)});
+document.addEventListener("toggle",e=>{if(e.target.id==="chdet")chosenOpen=e.target.open},true);
+addEventListener("pointerup",()=>{if(drag&&!drag.was&&SEL.size===1){prefill();renderSelPanel()}drag=null});addEventListener("pointercancel",()=>{drag=null});
+
+/* ---------- read ---------- */
+let scriptKey="",myIdx=[];
+async function renderRead(){
+  const box=$("#readbox"),st=S.state,cue=$("#cue");
+  const pid=st.playId||LS.get("browse",null);
+  if(!pid){cue.hidden=true;box.innerHTML=`<h2>Read</h2><p class="lede">The script appears here once the play is locked in. Or browse one now:</p><select id="browse"><option value="">Pick a play</option>${PLAYS.map(p=>`<option value="${p[0]}">${esc(p[1])}</option>`).join("")}</select>`;return}
+  if(!await loadPlay(pid))return;if(PLAYID!==pid)return;
+  const cast=castFor(),narr=st.cast&&st.cast.play===pid?st.cast.narr:null;
+  const self=LS.get("selfChar_"+pid,"");
+  const key=pid+JSON.stringify(cast)+narr+me+self+JSON.stringify(Object.keys(S.members).map(nameOf));
+  if(key!==scriptKey||!$("#script")){
+    scriptKey=key;myIdx=[];let g=0,h="";
+    PLAY.sc.forEach((sc,si)=>{h+=`<div class="scn" id="s${si}">${esc(sc.a)}${sc.s?" · "+esc(sc.s):""}</div>`;
+      sc.l.forEach((e,j)=>{const sp=Array.isArray(e[0])?e[0]:[e[0]];let who="",rd=[];
+        if(e[0]===-1){rd=narr?[narr]:[]}else{who=sp.map(c=>PLAY.c[c]).join(" & ");rd=sp.map(c=>readerOf(c,si)).filter(Boolean)}
+        const m=rd.includes(me)||(self!==""&&sp.includes(+self)&&!cast.length);if(m)myIdx.push(g);
+        h+=`<div class="e ${e[0]===-1?"sd":""} ${m?"mine":""}" data-g="${g}">${who||rd.length?`<span class="who">${esc(who||"Stage direction")}${rd.length?` <em>· ${esc([...new Set(rd)].map(nameOf).join(", "))}</em>`:""}</span>`:""}<span class="t">${esc(e[1])}</span></div>`;g++})});
+    box.innerHTML=`<div class="rtools"><h2 style="font-size:28px;margin-right:auto">${esc(PT[pid])}</h2>
+      <select id="jump" aria-label="Jump to scene">${PLAY.sc.map((sc,i)=>`<option value="${i}">${esc(sc.lab)}${sc.s?" "+esc(sc.s.replace(/^SCENE [IVX]+\.\s*/i,"").slice(0,40)):""}</option>`).join("")}</select>
+      <button id="fsm" aria-label="Smaller text">A−</button><button id="fbg" aria-label="Larger text">A+</button>
+      <label class="row sm"><input type="checkbox" id="fol" ${follow?"checked":""} style="min-height:auto;width:20px;height:20px"> Follow along</label></div>
+      ${cast.length?"":`<div class="card sm" style="margin-bottom:12px">No cast yet${st.playId?"":" (browsing)"}. To practise, highlight a part: <select id="selfc"><option value="">None</option>${PLAY.c.map((c,i)=>INFO.words[i]?`<option value="${i}" ${String(i)===self?"selected":""}>${esc(c)}</option>`:"").join("")}</select>${st.playId?"":` <button id="unbrowse">Close</button>`}</div>`}
+      <p class="mut sm" style="max-width:760px;margin:0 auto 8px">Tap any line to move everyone there. Your lines are in bold.</p><div class="script" id="script" style="--fs:${LS.get("fs",18)}px">${h}</div>`;
+  }
+  if(S.live&&S.live.play===pid&&S.live.g!==pos)pos=S.live.g;
+  cue.hidden=false;markPos(false);
+}
+function markPos(scroll){
+  const old=document.querySelector(".e.cur");if(old)old.classList.remove("cur");
+  const el=document.querySelector(`.e[data-g="${pos}"]`);if(el){el.classList.add("cur");if(scroll&&follow&&view==="read")el.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})}
+  const cue=$("#cue"),msg=$("#cuemsg");if(!PLAY||!FLAT.length){return}
+  const nxt=myIdx.find(i=>i>=pos);const d=nxt==null?null:nxt-pos;
+  const [si,j]=FLAT[Math.min(pos,FLAT.length-1)]||[0,0];const e=PLAY.sc[si].l[j];
+  const now=e[0]===-1?"Stage direction":(Array.isArray(e[0])?e[0]:[e[0]]).map(c=>PLAY.c[c]).join(" & ");
+  const state=d===0?"now":d!=null&&d<=2?"soon":"";
+  if(cue.dataset.s!==state&&state){try{navigator.vibrate&&navigator.vibrate(state==="now"?[120,60,120]:60)}catch(_){}}
+  cue.dataset.s=state;cue.className="cue "+state;
+  msg.innerHTML=(d===0?"Your line!":d===1?"You're next":d===2?"You're up in 2 lines":d!=null?`Your next line in ${d}`:myIdx.length?"No more lines for you":"Following along")+`<small>${esc(PLAY.sc[si].lab)} · now: ${esc(now)}</small>`;
+}
+let posWriting=false,posPending=null;
+function goTo(g,broadcast){g=Math.max(0,Math.min(FLAT.length-1,g));pos=g;markPos(true);if(!broadcast)return;
+  const data={g,play:PLAYID,at:Date.now()};
+  if(room){try{room.emit("line",data)}catch(_){}}
+  if(online){posPending=data;writePos()}}
+async function writePos(){if(posWriting)return;posWriting=true;while(posPending){const d=posPending;posPending=null;try{await db.doc("live/pos").set(d)}catch(_){}}posWriting=false}
+function onRemotePos(d){if(!d||typeof d.g!=="number")return;if(S.live&&S.live.at>d.at)return;S.live=d;if(d.play!==PLAYID)return;if(d.g!==pos){pos=d.g;if(view==="read")markPos(true)}}
+
+/* ---------- routing and events ---------- */
+const VIEWS=["home","play","parts","board","when","read"];
+function route(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:"home";document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+view));document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on",a.dataset.v===view));if(view!=="read")$("#cue").hidden=true;renderView();if(view==="read")setTimeout(()=>markPos(true),50)}
+function renderView(){({home:renderHome,play:renderPlay,parts:renderParts,board:renderBoard,when:renderWhen,read:renderRead})[view]()}
+function renderAll(){renderProg();renderView()}
+addEventListener("hashchange",route);
+
+document.addEventListener("submit",e=>{e.preventDefault();
+  if(e.target.id==="joinf"){const n=$("#jn").value.trim();if(!n)return;mine=Object.assign({votes:[],prefs:[],load:1,wc:{},ch:{},av:{},reads:true},mine,{nick:n,joined:Date.now()});S.members[me]=mine;saveMine();renderAll()}
+  if(e.target.id==="winf"){const f=$("#wf").value,t=$("#wt").value,h0=+$("#wh0").value,h1=+$("#wh1").value;if(!f||!t||f>t){note("Pick a start date before the end date.");return}if(h1<=h0){note("The end hour has to be after the start hour.");return}if(wdays({from:f,to:t}).length>=120){note("Keep the window under four months.");return}note("");setState({win:{from:f,to:t,h0,h1}})}
+  if(e.target.id==="orgf"){claimOrg($("#orgcode").value.trim())}});
+document.addEventListener("click",async e=>{const t=e.target.closest("button,.e,[data-gday]");if(!t)return;const d=t.dataset;
+  const needJoin=()=>{if(!(S.members[me]&&S.members[me].joined)){location.hash="home";note("Add your name on the Company tab first.");return true}return false};
+  if(t.id==="nicksave"){mine.nick=$("#nick").value.trim()||mine.nick;saveMine();renderAll()}
+  else if(d.genre){if(needJoin())return;mine.genre=mine.genre===d.genre?null:d.genre;saveMine();renderAll()}
+  else if(d.part){if(needJoin())return;const g=PARTOF[d.part];mine.part=Object.assign({},mine.part);mine.part[g]=mine.part[g]===d.part?null:d.part;saveMine();renderAll()}
+  else if(d.vote){if(needJoin())return;const v=new Set((mine.votes||[]).map(vkey));if(v.has(d.vote))v.delete(d.vote);else{if(v.size>=3){note("You have three votes. Tap one of your picks to free a vote.");return}v.add(d.vote)}note("");mine.votes=[...v];saveMine();renderAll()}
+  else if(t.classList.contains("lock"))setState(GROUPS[d.p]?{playGroup:d.p,playId:null}:{playId:d.p,playGroup:PARTOF[d.p]||null})
+  else if(t.id==="unlock")setState({playId:null,playGroup:null})
+  else if(d.star){if(needJoin())return;const v=new Set(mine.prefs||[]);if(v.has(d.star))v.delete(d.star);else{if(v.size>=3){note("Three stars each. Unstar one to pick another.");return}v.add(d.star)}note("");mine.prefs=[...v];saveMine();renderAll()}
+  else if(d.load!=null){if(needJoin())return;mine.load=+d.load;saveMine();renderAll()}
+  else if(t.id==="recast"){const u=autoCast();if(u){const c={play:PLAYID,units:u,narr:null};if(S.state.cast&&S.state.cast.narr&&S.state.cast.play===PLAYID)c.narr=lightest(u);setState({cast:c})}}
+  else if(d.k){if(needJoin())return;const o=mine[d.k]=mine[d.k]||{};const v=o[d.id]||0;if(v===0)o[d.id]=1;else if(v===1)o[d.id]=-1;else delete o[d.id];saveMine();renderAll()}
+  else if(d.pickDays){const ds=wdays(win());if(!SEL.size){rFrom=null;rTo=null}for(const x of ds){const g=pd(x).getDay();if(d.pickDays==="all"||(d.pickDays==="wkn"&&g>0&&g<6)||(d.pickDays==="wke"&&(g===0||g===6))||d.pickDays==="d"+g)SEL.add(x)}selUI()}
+  else if(d.mark!=null){if(needJoin())return;if(!SEL.size){note("Highlight some days on the calendar first.");return}note("");const v=+d.mark;const c=mine.cal=Object.assign({},mine.cal);
+    for(const x of SEL){let o=addMode?Object.assign({},c[x]):{};if(v)for(let k=rFrom;k<rTo;k++)o[k]=v;else if(addMode)for(let k=rFrom;k<rTo;k++)delete o[k];else o={};if(Object.keys(o).length)c[x]=o;else delete c[x]}
+    SEL.clear();saveMine();renderAll()}
+  else if(d.unselAll){SEL.clear();selUI()}
+  else if(d.unsel){SEL.delete(d.unsel);selUI()}
+  else if(d.edit){SEL.clear();SEL.add(d.edit);prefill();selUI();const p=$("#selpanel");if(p)p.scrollIntoView({block:"nearest"})}
+  else if(d.delday){if(needJoin())return;const c=mine.cal=Object.assign({},mine.cal);delete c[d.delday];SEL.delete(d.delday);saveMine();renderAll()}
+  else if(d.gday){DETAIL=DETAIL===d.gday?null:d.gday;renderWhen()}
+  else if(d.night!=null){if(!d.night){setState({night:null});return}const [x,a,b]=d.night.split("|");const n={d:x,a:+a,b:+b};const cur=S.state.night;setState({night:cur&&cur.d===n.d&&cur.a===n.a&&cur.b===n.b?null:n})}
+  else if(d.rm){if(pendingRm!==d.rm){pendingRm=d.rm;renderHome();return}pendingRm=null;delete S.members[d.rm];renderAll();if(online)db.doc("members/"+d.rm).delete().catch(()=>note("Couldn't remove that person."))}
+  else if(t.id==="copylink"){const l=personalLink();try{await navigator.clipboard.writeText(l);t.textContent="Copied"}catch(_){note("Copy this link: "+esc(l))}}
+  else if(t.id==="nx")goTo(pos+1,true)
+  else if(t.id==="bk")goTo(pos-1,true)
+  else if(t.id==="fsm"||t.id==="fbg"){const f=Math.max(14,Math.min(28,LS.get("fs",18)+(t.id==="fbg"?2:-2)));LS.set("fs",f);$("#script").style.setProperty("--fs",f+"px")}
+  else if(t.id==="unbrowse"){LS.set("browse",null);scriptKey="";renderRead()}
+  else if(t.classList.contains("e"))goTo(+d.g,true)});
+document.addEventListener("change",e=>{const t=e.target;
+  if(t.id==="reads"){mine.reads=t.checked;saveMine();renderAll()}
+  else if(t.dataset.u!=null){const units=JSON.parse(JSON.stringify(castFor()));units[+t.dataset.u].m=t.value;setState({cast:Object.assign({},S.state.cast,{units})})}
+  else if(t.id==="narr"){setState({cast:Object.assign({},S.state.cast,{narr:t.checked?lightest(castFor()):null})})}
+  else if(t.id==="jump"){const el=$("#s"+t.value);if(el)el.scrollIntoView({block:"start"})}
+  else if(t.id==="fol"){follow=t.checked}
+  else if(t.id==="browse"&&t.value){LS.set("browse",t.value);renderRead()}
+  else if(t.id==="selfc"){LS.set("selfChar_"+PLAYID,t.value);scriptKey="";renderRead()}
+  else if(t.id==="rf"){rFrom=+t.value;if(rTo<=rFrom)rTo=rFrom+1;renderSelPanel()}
+  else if(t.id==="rt"){rTo=+t.value;if(rFrom>=rTo)rFrom=rTo-1;renderSelPanel()}
+  else if(t.id==="addmode"){addMode=t.checked}
+  else if(t.id==="minlen"){minLen=+t.value;LS.set("minLen",minLen);renderWhen()}});
+document.addEventListener("keydown",e=>{if(view!=="read"||/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==="ArrowRight"||e.key===" "){e.preventDefault();goTo(pos+1,true)}else if(e.key==="ArrowLeft")goTo(pos-1,true)});
+function lightest(units){const l={};readers().forEach(id=>l[id]=0);units.forEach(u=>l[u.m]=(l[u.m]||0)+u.w);return Object.entries(l).sort((a,b)=>a[1]-b[1])[0]?.[0]||null}
+
+route();
+
+/* ---------- connect: Firebase when configured (own website), else claude.ai storage ---------- */
+async function names(){if(!user||!user.profiles)return;const ids=Object.keys(S.members).filter(id=>!NAMES[id]);if(!ids.length)return;try{const ps=await user.profiles(ids);for(const id of ids)if(ps&&ps[id]&&ps[id].name)NAMES[id]=ps[id].name;renderAll()}catch(_){}}
+function subscribe(t){
+  db.collection("members").onSnapshot(snap=>{clearTimeout(t);const m={};snap.docs.forEach(d=>m[d.id]=d.data());
+    if(!snap.metadata||!snap.metadata.fromCache){S.loaded.m=true;if(m[me]&&!dirty&&!saving)mine=JSON.parse(JSON.stringify(m[me]))}
+    if(dirty||saving)m[me]=mine;S.members=m;note("");names();renderAll()},()=>note("Couldn't read the guest list. Try reloading the page."));
+  db.doc("state/main").onSnapshot(s=>{if(!s.metadata||!s.metadata.fromCache)S.loaded.st=true;if(stWriting)return;S.state=s.exists?JSON.parse(JSON.stringify(s.data())):{};renderAll()},()=>{});
+  db.doc("live/pos").onSnapshot(s=>{if(s.exists)onRemotePos(s.data())},()=>{});
+}
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+async function claimOrg(code){if(!code||MODE!=="fb")return;try{await db.doc("adminClaims/"+fbUid).set({code});isOrg=true;note("");renderAll()}catch(_){note("That organizer code didn't work.")}}
+async function connectFirebase(cfg,t){
+  const V="https://www.gstatic.com/firebasejs/10.14.1/";
+  await loadScript(V+"firebase-app-compat.js");await loadScript(V+"firebase-auth-compat.js");await loadScript(V+"firebase-firestore-compat.js");
+  firebase.initializeApp(cfg);const cred=await firebase.auth().signInAnonymously();fbUid=cred.user.uid;
+  db=firebase.firestore();MODE="fb";
+  const q=new URLSearchParams(location.search).get("me");
+  let key=q||LS.get("memberKey",null);if(!key)key="m"+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+  LS.set("memberKey",key);if(q)history.replaceState(null,"",location.pathname+location.hash);
+  if(me!==key){me=key;if(!q)mine=LS.get("mine",{});else mine={}}
+  try{isOrg=(await db.doc("adminClaims/"+fbUid).get()).exists}catch(_){}
+  online=true;subscribe(t);
+}
+async function connectClaude(cl,t){
+  try{db=await cl.use("db");user=await cl.use("user")}catch(_){}
+  if(!db||!user){clearTimeout(t);note("Sign in to Claude to join the group. You can still browse the plays and scripts.");renderAll();return}
+  try{const id=await user.id();if(id){me=id}}catch(_){}
+  try{isOrg=!!(await user.canEdit())}catch(_){}
+  MODE="claude";online=true;subscribe(t);
+  try{room=await cl.use("room");if(room)room.on("line",m=>onRemotePos(m&&m.data&&typeof m.data.g==="number"?m.data:m))}catch(_){}
+}
+(async()=>{
+  const t=setTimeout(()=>{if(!online)note("Still connecting to the shared plan…")},10000);
+  const cfg=window.FIREBASE_CONFIG;
+  if(cfg&&cfg.apiKey){try{await connectFirebase(cfg,t)}catch(e){clearTimeout(t);note("Couldn't connect to the shared plan. Check the Firebase setup, then reload.");renderAll()}return}
+  const cl=window.claude;if(cl&&cl.use){await connectClaude(cl,t);return}
+  clearTimeout(t);note("Shared planning isn't connected on this copy yet. You can still browse the plays and scripts.");renderAll();
+})();
+}
+</script>
+</body></html>
