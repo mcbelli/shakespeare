@@ -1,0 +1,23 @@
+name: Test on a simulated iPhone
+# The tests themselves live in the party repository, in tests/. They use a pretend database, so real sign-ups are never touched.
+# Kept apart from the other tests because GitHub sometimes has no free Mac. If a run says the job "was not acquired", nothing is wrong with the site: press Re-run.
+on: { push: {}, workflow_dispatch: {}, schedule: [ { cron: '47 12 1 * *' } ] }   # every change, and monthly to catch new browser versions
+permissions: { contents: read }
+env: { SITES: shakespeare, SHAKESPEARE_DIR: '${{ github.workspace }}/site', PARTY_DIR: '${{ github.workspace }}/party' }
+jobs:
+  iphone:
+    name: Safari on a simulated iPhone
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: site }
+      - uses: actions/checkout@v4
+        with: { repository: mcbelli/party, path: party }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cd party/tests && npm install && npx playwright install webkit
+      - run: cd party/tests && node iphone.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone-screenshots, path: party/tests/shots }
