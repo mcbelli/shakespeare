@@ -13,10 +13,11 @@
    PICTURE: the programme card (play, date, cast, board) filling in as the group decides
    COLOUR and TYPE: wine red dominant, white page, cheese gold accent; IM Fell English titles, Figtree text
    LAYOUT: playbill band, tab strip, one calm column per step; the script reader is full width with a cue bar */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#170b10);--ink:light-dark(#24161b,#f4e9ec);--mut:light-dark(#76626a,#b49ea6);--wine:light-dark(#6d1f33,#8d2a44);--wine2:light-dark(#f6e8ec,#2a1219);--gold:#e8b93b;--line:light-dark(#ecdfe3,#3a2128);--card:light-dark(#fff,#21111a);--mine:light-dark(#fff4d4,#3b2c0c)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:#fff;--ink:#24161b;--mut:#76626a;--wine:#6d1f33;--wine2:#f6e8ec;--gold:#e8b93b;--line:#ecdfe3;--card:#fff;--mine:#fff4d4}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#170b10;--ink:#f4e9ec;--mut:#b49ea6;--wine:#8d2a44;--wine2:#2a1219;--line:#3a2128;--card:#21111a;--mine:#3b2c0c}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--bg:#170b10;--ink:#f4e9ec;--mut:#b49ea6;--wine:#8d2a44;--wine2:#2a1219;--line:#3a2128;--card:#21111a;--mine:#3b2c0c}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:hidden;overflow-x:clip}
 h1,h2,h3{font-family:"IM Fell English",Georgia,serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0}
 button,input,select{font:inherit;font-size:16px}
 button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
@@ -143,7 +144,7 @@ h2{font-size:32px;margin-bottom:6px}
 .cal .dw{font-size:12px;color:var(--mut);text-align:center}
 .cd{min-height:52px;border:1px solid var(--line);border-radius:8px;padding:3px 4px;display:flex;flex-direction:column;justify-content:space-between;background:var(--card);cursor:pointer;font-size:14px;position:relative}
 .cd.off{visibility:hidden}
-.cd.sel{outline:3px solid var(--gold);outline-offset:-2px}.cd.has{background:color-mix(in srgb,var(--wine) 7%,var(--card))}
+.cd.sel{outline:3px solid var(--gold);outline-offset:-2px}.cd.has{background:rgba(109,31,51,.07);background:color-mix(in srgb,var(--wine) 7%,var(--card))}
 .pill .x{min-height:0;height:22px;width:22px;padding:0;margin-left:4px;border:0;background:none;color:inherit;font-size:12px}
 .chrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .cd .strip{display:flex;gap:1px;height:8px}.cd .strip i{flex:1;background:var(--wine2);border-radius:1px}
@@ -196,15 +197,17 @@ h2{font-size:32px;margin-bottom:6px}
 <footer class="band mut sm"><div class="wrap">Texts: the public-domain Moby edition of the complete works, as published at <a href="https://shakespeare.mit.edu/" style="color:inherit">shakespeare.mit.edu</a>. Pairings are classic suggestions, not rules. Running times assume a relaxed read-aloud pace of about 140 words a minute. To invite friends, send them this page's link.</div></footer>
 
 <script>
-{
+// Wrapped in a function, not a bare { } block: Safari can lose variables declared in a bare block.
+(function(){
 const PLAYS=[["allswell","All's Well That Ends Well","Comedy"],["asyoulikeit","As You Like It","Comedy"],["comedy_errors","The Comedy of Errors","Comedy"],["cymbeline","Cymbeline","Comedy"],["lll","Love's Labour's Lost","Comedy"],["measure","Measure for Measure","Comedy"],["merry_wives","The Merry Wives of Windsor","Comedy"],["merchant","The Merchant of Venice","Comedy"],["midsummer","A Midsummer Night's Dream","Comedy"],["much_ado","Much Ado About Nothing","Comedy"],["pericles","Pericles, Prince of Tyre","Comedy"],["taming_shrew","The Taming of the Shrew","Comedy"],["tempest","The Tempest","Comedy"],["troilus_cressida","Troilus and Cressida","Comedy"],["twelfth_night","Twelfth Night","Comedy"],["two_gentlemen","Two Gentlemen of Verona","Comedy"],["winters_tale","The Winter's Tale","Comedy"],["1henryiv","Henry IV, Part 1","History"],["2henryiv","Henry IV, Part 2","History"],["henryv","Henry V","History"],["1henryvi","Henry VI, Part 1","History"],["2henryvi","Henry VI, Part 2","History"],["3henryvi","Henry VI, Part 3","History"],["henryviii","Henry VIII","History"],["john","King John","History"],["richardii","Richard II","History"],["richardiii","Richard III","History"],["cleopatra","Antony and Cleopatra","Tragedy"],["coriolanus","Coriolanus","Tragedy"],["hamlet","Hamlet","Tragedy"],["julius_caesar","Julius Caesar","Tragedy"],["lear","King Lear","Tragedy"],["macbeth","Macbeth","Tragedy"],["othello","Othello","Tragedy"],["romeo_juliet","Romeo and Juliet","Tragedy"],["timon","Timon of Athens","Tragedy"],["titus","Titus Andronicus","Tragedy"]];
-const PT=Object.fromEntries(PLAYS.map(p=>[p[0],p[1]]));
+const fromPairs=a=>{const o={};a.forEach(p=>{o[p[0]]=p[1]});return o};
+const PT=fromPairs(PLAYS.map(p=>[p[0],p[1]]));
 const WINES=[["cab","Cabernet Sauvignon","red"],["merlot","Merlot","red"],["pinotn","Pinot Noir","red"],["malbec","Malbec","red"],["syrah","Syrah / Shiraz","red"],["zin","Zinfandel","red"],["chianti","Chianti / Sangiovese","red"],["chard","Chardonnay","white"],["sauvb","Sauvignon Blanc","white"],["ries","Riesling","white"],["pinotg","Pinot Grigio","white"],["rose","Rosé","pink"],["spark","Prosecco / Champagne","sparkling"],["port","Port","dessert"]];
 const CHEESES=[["ched","Aged Cheddar"],["brie","Brie"],["cam","Camembert"],["gouda","Aged Gouda"],["manch","Manchego"],["parm","Parmigiano-Reggiano"],["gruy","Gruyère"],["comte","Comté"],["blue","Blue / Stilton"],["goat","Goat cheese"],["moz","Fresh Mozzarella"],["pec","Pecorino"],["hav","Havarti"],["burr","Burrata"]];
 const PAIR={cab:["ched","gouda","parm"],merlot:["gouda","manch","gruy"],pinotn:["brie","gruy","comte","cam"],malbec:["manch","blue","ched"],syrah:["gouda","ched","blue"],zin:["ched","gouda","blue"],chianti:["parm","pec","moz"],chard:["brie","gruy","hav","cam"],sauvb:["goat","moz","hav"],ries:["blue","gouda","hav"],pinotg:["moz","burr","hav"],rose:["goat","brie","manch"],spark:["brie","cam","parm"],port:["blue","ched"]};
-const WN=Object.fromEntries(WINES.map(w=>[w[0],w[1]])),CN=Object.fromEntries(CHEESES.map(c=>[c[0],c[1]]));
+const WN=fromPairs(WINES.map(w=>[w[0],w[1]])),CN=fromPairs(CHEESES.map(c=>[c[0],c[1]]));
 const $=s=>document.querySelector(s);
-const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem("wcs_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("wcs_"+k,JSON.stringify(v))}catch(e){}}};
 
 let db=null,user=null,room=null,me=LS.get("localId",null)||("local-"+Math.random().toString(36).slice(2));LS.set("localId",me);
@@ -260,7 +263,7 @@ const GENRES=[["Comedy","Comedies"],["History","Histories"],["Tragedy","Tragedie
 const GROUPS={henryiv:{t:"Henry IV",g:"History",parts:["1henryiv","2henryiv"]},henryvi:{t:"Henry VI",g:"History",parts:["1henryvi","2henryvi","3henryvi"]}};
 const PARTOF={};for(const k in GROUPS)GROUPS[k].parts.forEach((p,i)=>PARTOF[p]=k);
 const ITEMS=[];for(const p of PLAYS){if(PARTOF[p[0]]){const k=PARTOF[p[0]];if(!ITEMS.some(x=>x.id===k))ITEMS.push({id:k,t:GROUPS[k].t,g:GROUPS[k].g,n:GROUPS[k].parts.length})}else ITEMS.push({id:p[0],t:p[1],g:p[2]})}
-const ITN=Object.fromEntries(ITEMS.map(x=>[x.id,x]));
+const ITN=fromPairs(ITEMS.map(x=>[x.id,x]));
 const vkey=id=>PARTOF[id]||id;
 function runOf(id){if(GROUPS[id]){const r=GROUPS[id].parts.map(p=>RUN[p]);const a=hrs(Math.min(...r)),b=hrs(Math.max(...r));return (a===b?a:a.replace(" hr","")+"–"+b)+" each"}return "about "+hrs(RUN[id]||0)}
 function tally(){const t={};for(const id of memberIds())for(const p of new Set((S.members[id].votes||[]).map(vkey)))(t[p]=t[p]||[]).push(id);return t}
@@ -315,7 +318,7 @@ function roman(s){const v={I:1,V:5,X:10};let t=0;for(let i=0;i<s.length;i++){con
 /* ---------- casting ---------- */
 function autoCast(){
   const ids=readers();if(!ids.length||!PLAY)return null;
-  const mult=id=>[.6,1,1.5][S.members[id].load??1];
+  const mult=id=>[.6,1,1.5][S.members[id].load==null?1:S.members[id].load];
   const sumM=ids.reduce((a,id)=>a+mult(id),0),avg=INFO.total/ids.length;
   const units=[];
   PLAY.c.forEach((name,c)=>{const w=INFO.words[c];if(!w)return;const scs=Object.keys(INFO.sw[c]).map(Number).sort((a,b)=>a-b);
@@ -343,7 +346,7 @@ async function renderParts(){
   const box=$("#partsbox"),st=S.state;
   if(!st.playId){box.innerHTML=`<h2>Parts</h2><p class="lede">Parts open once the play is locked in. Head to <a href="#play">The play</a> to vote.</p>`;return}
   if(!await loadPlay(st.playId))return;if(PLAYID!==st.playId)return;
-  const prefs=new Set(mine.prefs||[]),load=mine.load??1,units=castFor(),ids=readers();
+  const prefs=new Set(mine.prefs||[]),load=mine.load==null?1:mine.load,units=castFor(),ids=readers();
   const order=PLAY.c.map((n,i)=>i).filter(i=>INFO.words[i]).sort((a,b)=>INFO.words[b]-INFO.words[a]);
   const mx=INFO.words[order[0]]||1;
   const myLoad={};units.forEach(u=>myLoad[u.m]=(myLoad[u.m]||0)+u.w);
@@ -411,7 +414,7 @@ function renderWhen(){
   const best=bestTimes(minLen),n=ids.length||1;
   const heat=d=>{let top=0,cnt=0;for(const h of H){let s=0;for(const id of ids){const v=(((S.members[id].cal||{})[d])||{})[h]||0;s+=v===2?1:v===1?.5:0}if(s>top)top=s}
     for(const id of ids){if(Object.values(((S.members[id].cal||{})[d])||{}).some(v=>v>0))cnt++}
-    const a=top/n;return {style:a?`background:color-mix(in srgb,var(--wine) ${Math.round(15+a*75)}%,var(--card));color:${a>.5?"#fff":"inherit"}`:"",cnt}};
+    const a=top/n;return {style:a?`background:rgba(109,31,51,${(.15+a*.75).toFixed(2)});background:color-mix(in srgb,var(--wine) ${Math.round(15+a*75)}%,var(--card));color:${a>.5?"#fff":"inherit"}`:"",cnt}};
   const det=DETAIL&&wdays(w).includes(DETAIL)?DETAIL:null;
   $("#whenall").innerHTML=`<h3 style="font-size:24px;margin-bottom:4px">Everyone</h3><p class="mut sm" style="margin:0">Darker days suit more people. Tap a day to see who's free hour by hour.</p>
    ${monthGrids(w,d=>{const x=heat(d);return `<div class="cd ${d===det?"cur":""}" data-gday="${d}" style="${x.style}"><span>${pd(d).getDate()}</span><span class="n2">${x.cnt?x.cnt+"/"+ids.length:""}</span></div>`})}
@@ -547,7 +550,7 @@ document.addEventListener("change",e=>{const t=e.target;
   else if(t.id==="addmode"){addMode=t.checked}
   else if(t.id==="minlen"){minLen=+t.value;LS.set("minLen",minLen);renderWhen()}});
 document.addEventListener("keydown",e=>{if(view!=="read"||/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==="ArrowRight"||e.key===" "){e.preventDefault();goTo(pos+1,true)}else if(e.key==="ArrowLeft")goTo(pos-1,true)});
-function lightest(units){const l={};readers().forEach(id=>l[id]=0);units.forEach(u=>l[u.m]=(l[u.m]||0)+u.w);return Object.entries(l).sort((a,b)=>a[1]-b[1])[0]?.[0]||null}
+function lightest(units){const l={};readers().forEach(id=>l[id]=0);units.forEach(u=>l[u.m]=(l[u.m]||0)+u.w);return Object.entries(l).sort((a,b)=>a[1]-b[1]).map(e=>e[0])[0]||null}
 
 route();
 
@@ -589,6 +592,6 @@ async function connectClaude(cl,t){
   const cl=window.claude;if(cl&&cl.use){await connectClaude(cl,t);return}
   clearTimeout(t);note("Shared planning isn't connected on this copy yet. You can still browse the plays and scripts.");renderAll();
 })();
-}
+})();
 </script>
 </body></html>
