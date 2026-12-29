@@ -370,8 +370,10 @@ async function renderParts(){
 /* ---------- board ---------- */
 function scores(key){const t={};for(const id of memberIds()){const v=S.members[id][key]||{};for(const k in v)t[k]=(t[k]||0)+(v[k]>0?1:-1.5)}return t}
 function boardPicks(){const ws=scores("wc"),cs=scores("ch");
-  const wl=Object.entries(ws).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3);
-  return wl.map(([w])=>{const opts=PAIR[w].map(c=>[c,cs[c]||0]).filter(x=>x[1]>-1).sort((a,b)=>b[1]-a[1]);return {w,c:opts.slice(0,2).map(x=>x[0])}})}
+  const cheeses=w=>PAIR[w].map((c,i)=>[c,cs[c]||0,i]).filter(x=>x[1]>-1).sort((a,b)=>b[1]-a[1]||a[2]-b[2]).slice(0,2);
+  // Tied wines: the ones that go with the cheeses people like come first, then the order of the list, so every phone shows the same board.
+  const wl=WINES.map((w,i)=>({w:w[0],i,n:ws[w[0]]||0,c:cheeses(w[0])})).filter(x=>x.n>0);wl.forEach(x=>{x.m=x.c.reduce((t,c)=>t+c[1],0)});
+  return wl.sort((a,b)=>b.n-a.n||b.m-a.m||a.i-b.i).slice(0,3).map(x=>({w:x.w,c:x.c.map(c=>c[0])}))}
 function renderBoard(){
   const ws=scores("wc"),cs=scores("ch"),a=mine.wc||{},b=mine.ch||{};
   const chip=(id,label,v,sc,kind,sub)=>`<button class="it ${v>0?"like":v<0?"no":""}" data-k="${kind}" data-id="${id}" aria-label="${esc(label)}">${esc(label)}${sub?` <small>${sub}</small>`:""}${sc?` <small>${sc>0?"+":""}${Math.round(sc*10)/10}</small>`:""}</button>`;
