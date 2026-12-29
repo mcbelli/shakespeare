@@ -6,7 +6,7 @@
 <meta name="claude:search" content="A shared planner for a group table read of a Shakespeare play over wine and cheese. Friends join, vote on one of the 37 plays, pick parts that the page casts automatically with long leads split by scene, vote on wines and cheeses to get a pairing board, and find a date everyone can make. On the night, each person's phone shows the script with their lines in bold and a cue that warns them their turn is coming. Looks like a theatre playbill in wine red and cheese gold.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
-<script src="firebase-config.js"></script>
+<script src="firebase-config.js"></script><script src="report.js"></script>
 <style>
 /* VOICE: warm, literate, a little playful; an evening among friends
    IDEA: a theatre playbill that becomes the evening's prompt book
@@ -196,6 +196,10 @@ h2{font-size:32px;margin-bottom:6px}
 </main>
 <footer class="band mut sm"><div class="wrap">Texts: the public-domain Moby edition of the complete works, as published at <a href="https://shakespeare.mit.edu/" style="color:inherit">shakespeare.mit.edu</a>. Pairings are classic suggestions, not rules. Running times assume a relaxed read-aloud pace of about 140 words a minute. To invite friends, send them this page's link.</div></footer>
 
+<script>
+// Written in very old JavaScript on purpose: if the planner can't run on this browser, say so.
+window.onerror=function(m,f,l){if(window.plannerReady)return;var a=document.querySelector('main');if(a)a.innerHTML='<div class="band"><div class="wrap"><div class="card"><h2>This page couldn\'t start in this browser</h2><p>Try updating your phone, or open the link in a different browser.</p><p class="mut sm">'+String(m).replace(/</g,'&lt;')+' ('+l+')<br>'+navigator.userAgent.replace(/</g,'&lt;')+'</p></div></div></div>'};
+</script>
 <script>
 // Wrapped in a function, not a bare { } block: Safari can lose variables declared in a bare block.
 (function(){
@@ -552,7 +556,7 @@ document.addEventListener("change",e=>{const t=e.target;
 document.addEventListener("keydown",e=>{if(view!=="read"||/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==="ArrowRight"||e.key===" "){e.preventDefault();goTo(pos+1,true)}else if(e.key==="ArrowLeft")goTo(pos-1,true)});
 function lightest(units){const l={};readers().forEach(id=>l[id]=0);units.forEach(u=>l[u.m]=(l[u.m]||0)+u.w);return Object.entries(l).sort((a,b)=>a[1]-b[1]).map(e=>e[0])[0]||null}
 
-route();
+route();window.plannerReady=true;
 
 /* ---------- connect: Firebase when configured (own website), else claude.ai storage ---------- */
 async function names(){if(!user||!user.profiles)return;const ids=Object.keys(S.members).filter(id=>!NAMES[id]);if(!ids.length)return;try{const ps=await user.profiles(ids);for(const id of ids)if(ps&&ps[id]&&ps[id].name)NAMES[id]=ps[id].name;renderAll()}catch(_){}}
@@ -588,7 +592,7 @@ async function connectClaude(cl,t){
 (async()=>{
   const t=setTimeout(()=>{if(!online)note("Still connecting to the shared plan…")},10000);
   const cfg=window.FIREBASE_CONFIG;
-  if(cfg&&cfg.apiKey){try{await connectFirebase(cfg,t)}catch(e){clearTimeout(t);note("Couldn't connect to the shared plan. Check the Firebase setup, then reload.");renderAll()}return}
+  if(cfg&&cfg.apiKey){try{await connectFirebase(cfg,t)}catch(e){if(window.reportProblem)reportProblem(e,'connecting to the shared plan');clearTimeout(t);note("Couldn't connect to the shared plan. Check the Firebase setup, then reload.");renderAll()}return}
   const cl=window.claude;if(cl&&cl.use){await connectClaude(cl,t);return}
   clearTimeout(t);note("Shared planning isn't connected on this copy yet. You can still browse the plays and scripts.");renderAll();
 })();

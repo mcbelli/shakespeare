@@ -1,0 +1,51 @@
+name: Test on phones and browsers
+# The tests themselves live in the party repository, in tests/. They use a pretend database, so real sign-ups are never touched.
+on: { push: {}, workflow_dispatch: {}, schedule: [ { cron: '17 12 1 * *' } ] }   # every change, and monthly to catch new browser versions
+permissions: { contents: read }
+env: { SITES: shakespeare, SHAKESPEARE_DIR: '${{ github.workspace }}/site', PARTY_DIR: '${{ github.workspace }}/party' }
+jobs:
+  browsers:
+    name: Chrome, Firefox and Safari engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: site }
+      - uses: actions/checkout@v4
+        with: { repository: mcbelli/party, ref: add-tests, path: party }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cd party/tests && npm install && npx playwright install --with-deps chromium firefox webkit
+      - run: cd party/tests && node browsers.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: browser-screenshots, path: party/tests/shots }
+  old-phones:
+    name: Older phones
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: site }
+      - uses: actions/checkout@v4
+        with: { repository: mcbelli/party, ref: add-tests, path: party }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q clang lld libnss3 libnspr4 libasound2t64 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libpango-1.0-0 libgtk-3-0t64 libxss1 libxtst6
+      - run: party/tests/old-phones.sh
+  iphone:
+    name: Safari on a simulated iPhone
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: site }
+      - uses: actions/checkout@v4
+        with: { repository: mcbelli/party, ref: add-tests, path: party }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cd party/tests && npm install && npx playwright install webkit
+      - run: cd party/tests && node iphone.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone-screenshots, path: party/tests/shots }

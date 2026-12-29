@@ -6,6 +6,25 @@ service cloud.firestore {
       return signedIn() && exists(/databases/$(database)/documents/adminClaims/$(request.auth.uid));
     }
 
+    // ---- Game Night: one document per game, found only by its four-letter code ----
+    // "get" without "list" means nobody can browse other people's games.
+    match /rooms/{code} {
+      allow get: if signedIn();
+      allow create, update: if signedIn() && code.matches('[A-Z]{4}');
+    }
+
+    // ---- Problem reports from people's phones: anyone can send one, only the organizer can read or clear them ----
+    match /problems/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['page', 'error', 'where', 'browser', 'screen'])
+        && request.resource.data.page is string    && request.resource.data.page.size() <= 100
+        && request.resource.data.error is string   && request.resource.data.error.size() <= 500
+        && request.resource.data.where is string   && request.resource.data.where.size() <= 200
+        && request.resource.data.browser is string && request.resource.data.browser.size() <= 400
+        && request.resource.data.screen is string  && request.resource.data.screen.size() <= 20;
+      allow read, delete: if isOrganizer();
+    }
+
+    // ---- Shakespeare planner (unchanged) ----
     // Each friend's answers, the live script position: anyone using the page.
     match /members/{id} { allow read, write: if signedIn(); }
     match /live/{id}    { allow read, write: if signedIn(); }
